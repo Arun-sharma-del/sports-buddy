@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Register - Sports Buddy</title>
+    <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+    <!-- Navigation -->
+    <nav class="navbar">
+        <div class="container">
+            <div class="logo">
+                <a href="../index.html" style="text-decoration: none;">
+                    <h1>🏃 Sports Buddy</h1>
+                </a>
+            </div>
+            <div class="nav-links">
+                <a href="../index.html" class="btn btn-outline">Home</a>
+                <a href="login.html" class="btn btn-primary">Login</a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Registration Form -->
+    <div class="form-container">
+        <h2>Create Your Account</h2>
+        <form id="registerForm">
+            <div class="form-group">
+                <label for="fullName">Full Name *</label>
+                <input type="text" id="fullName" name="fullName" required 
+                       placeholder="Enter your full name">
+            </div>
+
+            <div class="form-group">
+                <label for="email">Email Address *</label>
+                <input type="email" id="email" name="email" required 
+                       placeholder="Enter your email">
+            </div>
+
+            <div class="form-group">
+                <label for="password">Password *</label>
+                <input type="password" id="password" name="password" required 
+                       placeholder="At least 6 characters" minlength="6">
+            </div>
+
+            <div class="form-group">
+                <label for="confirmPassword">Confirm Password *</label>
+                <input type="password" id="confirmPassword" name="confirmPassword" required 
+                       placeholder="Re-enter your password">
+            </div>
+
+            <div class="form-group">
+                <label for="phone">Phone Number</label>
+                <input type="tel" id="phone" name="phone" 
+                       placeholder="Your phone number">
+            </div>
+
+            <div class="form-group">
+                <label for="city">City</label>
+                <select id="city" name="city">
+                    <option value="">Select a city</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="area">Area</label>
+                <select id="area" name="area">
+                    <option value="">Select an area</option>
+                </select>
+            </div>
+
+            <div id="errorMessage" class="error-message" style="display: none;"></div>
+            <div id="successMessage" class="success-message" style="display: none;"></div>
+
+            <button type="submit" class="btn btn-primary btn-large" style="width: 100%;">
+                Register
+            </button>
+        </form>
+
+        <p style="text-align: center; margin-top: 1rem;">
+            Already have an account? 
+            <a href="login.html" style="color: var(--primary-color); text-decoration: none;">
+                Login here
+            </a>
+        </p>
+    </div>
+
+    <!-- JavaScript -->
+    <script type="module">
+        import { registerUser, getCities, getAreasByCity, showError, showSuccess, clearMessage } from '../js/main.js';
+
+        // Load cities on page load
+        async function loadCities() {
+            const result = await getCities();
+            if (result.success) {
+                const citySelect = document.getElementById('city');
+                result.cities.forEach(city => {
+                    const option = document.createElement('option');
+                    option.value = city.id;
+                    option.textContent = city.name;
+                    citySelect.appendChild(option);
+                });
+            }
+        }
+
+        // Load areas when city changes
+        document.getElementById('city').addEventListener('change', async (e) => {
+            const cityId = e.target.value;
+            const areaSelect = document.getElementById('area');
+            areaSelect.innerHTML = '<option value="">Select an area</option>';
+
+            if (!cityId) return;
+
+            const result = await getAreasByCity(cityId);
+            if (result.success) {
+                result.areas.forEach(area => {
+                    const option = document.createElement('option');
+                    option.value = area.id;
+                    option.textContent = area.name;
+                    areaSelect.appendChild(option);
+                });
+            }
+        });
+
+        // Handle form submission
+        document.getElementById('registerForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const errorDiv = document.getElementById('errorMessage');
+            const successDiv = document.getElementById('successMessage');
+            clearMessage(errorDiv);
+            clearMessage(successDiv);
+
+            // Get form values
+            const fullName = document.getElementById('fullName').value.trim();
+            const email = document.getElementById('email').value.trim();
+            const password = document.getElementById('password').value;
+            const confirmPassword = document.getElementById('confirmPassword').value;
+            const phone = document.getElementById('phone').value.trim();
+            const city = document.getElementById('city').value;
+            const area = document.getElementById('area').value;
+
+            // Validate passwords match
+            if (password !== confirmPassword) {
+                showError(errorDiv, 'Passwords do not match!');
+                return;
+            }
+
+            // Validate password length
+            if (password.length < 6) {
+                showError(errorDiv, 'Password must be at least 6 characters long!');
+                return;
+            }
+
+            // Disable submit button
+            const submitBtn = e.target.querySelector('button[type="submit"]');
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Registering...';
+
+            // Register user
+            const result = await registerUser({
+                fullName,
+                email,
+                password,
+                phone,
+                city,
+                area
+            });
+
+            if (result.success) {
+                showSuccess(successDiv, 'Registration successful! Redirecting...');
+                setTimeout(() => {
+                    window.location.href = 'user-dashboard.html';
+                }, 2000);
+            } else {
+                submitBtn.disabled = false;
+                submitBtn.textContent = 'Register';
+                
+                let errorMessage = 'Registration failed. Please try again.';
+                
+                if (result.error.code === 'auth/email-already-in-use') {
+                    errorMessage = 'This email is already registered!';
+                } else if (result.error.code === 'auth/invalid-email') {
+                    errorMessage = 'Invalid email address!';
+                } else if (result.error.code === 'auth/weak-password') {
+                    errorMessage = 'Password is too weak!';
+                }
+                
+                showError(errorDiv, errorMessage);
+            }
+        });
+
+        // Initialize
+        loadCities();
+    </script>
+</body>
+</html>

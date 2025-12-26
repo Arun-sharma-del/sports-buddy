@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login - Sports Buddy</title>
+    <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+    <!-- Navigation -->
+    <nav class="navbar">
+        <div class="container">
+            <div class="logo">
+                <a href="../index.html" style="text-decoration: none;">
+                    <h1>🏃 Sports Buddy</h1>
+                </a>
+            </div>
+            <div class="nav-links">
+                <a href="../index.html" class="btn btn-outline">Home</a>
+                <a href="register.html" class="btn btn-primary">Sign Up</a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Login Form -->
+    <div class="form-container">
+        <h2>Welcome Back!</h2>
+        <form id="loginForm">
+            <div class="form-group">
+                <label for="email">Email Address *</label>
+                <input type="email" id="email" name="email" required 
+                       placeholder="Enter your email">
+            </div>
+
+            <div class="form-group">
+                <label for="password">Password *</label>
+                <input type="password" id="password" name="password" required 
+                       placeholder="Enter your password">
+            </div>
+
+            <div class="form-group">
+                <label style="display: flex; align-items: center; gap: 0.5rem;">
+                    <input type="checkbox" id="rememberMe" style="width: auto;"> 
+                    Remember me
+                </label>
+            </div>
+
+            <div id="errorMessage" class="error-message" style="display: none;"></div>
+            <div id="successMessage" class="success-message" style="display: none;"></div>
+
+            <button type="submit" class="btn btn-primary btn-large" style="width: 100%;">
+                Login
+            </button>
+        </form>
+
+        <div style="text-align: center; margin-top: 1rem;">
+            <p>Don't have an account? 
+                <a href="register.html" style="color: var(--primary-color); text-decoration: none;">
+                    Register here
+                </a>
+            </p>
+        </div>
+
+        <hr style="margin: 2rem 0; border: none; border-top: 1px solid var(--border-color);">
+
+        <div style="text-align: center;">
+            <p style="color: var(--text-light); margin-bottom: 1rem;">Admin Login</p>
+            <button id="adminLoginBtn" class="btn btn-outline" style="width: 100%;">
+                Login as Admin
+            </button>
+        </div>
+    </div>
+
+    <!-- Admin Login Modal -->
+    <div id="adminModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Admin Login</h2>
+                <span class="close" id="closeModal">&times;</span>
+            </div>
+            <form id="adminLoginForm">
+                <div class="form-group">
+                    <label for="adminEmail">Admin Email *</label>
+                    <input type="email" id="adminEmail" required 
+                           placeholder="Admin email">
+                </div>
+
+                <div class="form-group">
+                    <label for="adminPassword">Password *</label>
+                    <input type="password" id="adminPassword" required 
+                           placeholder="Admin password">
+                </div>
+
+                <div id="adminErrorMessage" class="error-message" style="display: none;"></div>
+
+                <button type="submit" class="btn btn-primary btn-large" style="width: 100%;">
+                    Login as Admin
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- JavaScript -->
+    <script type="module">
+        import { loginUser, showError, showSuccess, clearMessage } from '../js/main.js';
+        import { signOut } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js';
+        import { auth } from '../js/firebase-config.js';
+
+        // Handle user login
+        document.getElementById('loginForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const errorDiv = document.getElementById('errorMessage');
+            const successDiv = document.getElementById('successMessage');
+            clearMessage(errorDiv);
+            clearMessage(successDiv);
+
+            const email = document.getElementById('email').value.trim();
+            const password = document.getElementById('password').value;
+
+            // Disable submit button
+            const submitBtn = e.target.querySelector('button[type="submit"]');
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Logging in...';
+
+            const result = await loginUser(email, password);
+
+            if (result.success && result.userData) {
+                if (result.userData.role === 'admin') {
+                    showError(errorDiv, 'Please use Admin Login for admin accounts.');
+                    await signOut(auth);
+                    submitBtn.disabled = false;
+                    submitBtn.textContent = 'Login';
+                    return;
+                }
+
+                showSuccess(successDiv, 'Login successful! Redirecting...');
+                setTimeout(() => {
+                    window.location.href = 'user-dashboard.html';
+                }, 1500);
+            } else {
+                submitBtn.disabled = false;
+                submitBtn.textContent = 'Login';
+                
+                let errorMessage = 'Login failed. Please try again.';
+                
+                if (result.error.code === 'auth/user-not-found' || 
+                    result.error.code === 'auth/wrong-password') {
+                    errorMessage = 'Invalid email or password!';
+                } else if (result.error.code === 'auth/invalid-email') {
+                    errorMessage = 'Invalid email address!';
+                } else if (result.error.code === 'auth/user-disabled') {
+                    errorMessage = 'This account has been disabled!';
+                }
+                
+                showError(errorDiv, errorMessage);
+            }
+        });
+
+        // Admin modal handling
+        const adminModal = document.getElementById('adminModal');
+        const adminLoginBtn = document.getElementById('adminLoginBtn');
+        const closeModal = document.getElementById('closeModal');
+
+        adminLoginBtn.addEventListener('click', () => {
+            adminModal.classList.add('active');
+        });
+
+        closeModal.addEventListener('click', () => {
+            adminModal.classList.remove('active');
+        });
+
+        window.addEventListener('click', (e) => {
+            if (e.target === adminModal) {
+                adminModal.classList.remove('active');
+            }
+        });
+
+        // Handle admin login
+        document.getElementById('adminLoginForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const errorDiv = document.getElementById('adminErrorMessage');
+            clearMessage(errorDiv);
+
+            const email = document.getElementById('adminEmail').value.trim();
+            const password = document.getElementById('adminPassword').value;
+
+            const submitBtn = e.target.querySelector('button[type="submit"]');
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Logging in...';
+
+            const result = await loginUser(email, password);
+
+            if (result.success && result.userData) {
+                if (result.userData.role === 'admin') {
+                    window.location.href = 'admin-dashboard.html';
+                } else {
+                    showError(errorDiv, 'Access denied. Admin privileges required.');
+                    await signOut(auth);
+                    submitBtn.disabled = false;
+                    submitBtn.textContent = 'Login as Admin';
+                }
+            } else {
+                submitBtn.disabled = false;
+                submitBtn.textContent = 'Login as Admin';
+                showError(errorDiv, 'Invalid admin credentials!');
+            }
+        });
+    </script>
+</body>
+</html>
